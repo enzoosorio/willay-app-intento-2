@@ -37,9 +37,10 @@ export default function SignIn() {
           disabled={!ready}
         />
 
-        {env.useEmulators && (
+        {/* Visible si emuladores ON o si Google OAuth todavía no está configurado. */}
+        {(env.useEmulators || needsClientIds) && (
           <PrimaryButton
-            title="Entrar anónimo (solo emulador)"
+            title={env.useEmulators ? "Entrar anónimo (emulador)" : "Entrar anónimo (demo)"}
             variant="ghost"
             loading={busy}
             onPress={dev}

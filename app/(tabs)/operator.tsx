@@ -4,7 +4,7 @@ import { Alert, FlatList, Pressable, StyleSheet, Text, View } from "react-native
 import { onSnapshot, type QueryDocumentSnapshot } from "firebase/firestore";
 
 import { Screen } from "@/components/ui/Screen";
-import { activeReportsQuery } from "@/lib/collections";
+import { activeReportsQuery, isOperatorRelevant } from "@/lib/collections";
 import { markReportStatus } from "@/lib/functions";
 import { colors } from "@/theme/colors";
 import type { ReportDoc, ReportStatus } from "@/types/models";
@@ -17,7 +17,13 @@ export default function Operator() {
 
   useEffect(() => {
     return onSnapshot(activeReportsQuery(), (snap) =>
-      setRows(snap.docs.map((d: QueryDocumentSnapshot<ReportDoc>) => ({ id: d.id, data: d.data() }))),
+      setRows(
+        snap.docs
+          .map((d: QueryDocumentSnapshot<ReportDoc>) => ({ id: d.id, data: d.data() }))
+          // Filtro client-side: solo P1/P2 (panic ya entra como P1 por trigger).
+          // Reportes recién creados sin priority aún se muestran como pendientes.
+          .filter((r) => !r.data.priority || isOperatorRelevant(r.data)),
+      ),
     );
   }, []);
 

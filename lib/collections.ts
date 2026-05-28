@@ -54,15 +54,23 @@ export const notificationsCol = (): CollectionReference<NotificationDoc> =>
 
 // ── Queries comunes ─────────────────────────────────────────────────────────
 
-/** Bandeja del operador: P1/P2 no cerrados, más recientes primero. */
+/**
+ * Bandeja del operador: P1/P2 no cerrados, más recientes primero.
+ * Firestore admite un único `in` por query, así que filtramos status con `in`
+ * y la prioridad se filtra client-side (apenas 100 docs, ok para MVP).
+ */
 export function activeReportsQuery(): Query<ReportDoc> {
   return query(
     reportsCol(),
     where("status", "in", ["received", "attending"] satisfies ReportStatus[]),
-    where("priority", "in", ["P1", "P2"] satisfies Priority[]),
     orderBy("createdAt", "desc"),
     limit(100),
   );
+}
+
+/** Filtra P1/P2 client-side a los resultados de activeReportsQuery. */
+export function isOperatorRelevant(r: { priority?: Priority; status: ReportStatus }): boolean {
+  return r.priority === "P1" || r.priority === "P2";
 }
 
 /** Mis reportes (ciudadano). */

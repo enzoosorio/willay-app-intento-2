@@ -42,13 +42,32 @@ async function fetchPixels(uri: string): Promise<number[]> {
 }
 
 function base64ToBytes(b64: string): Uint8Array {
-  // atob existe en RN modern (Hermes). Fallback global.
-  const binary =
-    typeof atob === "function"
-      ? atob(b64)
-      : Buffer.from(b64, "base64").toString("binary");
-  const out = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  // Hermes (RN 0.81) expone atob/btoa globalmente. Si por alguna razón no lo
+  // estuviera, hacemos un decode mínimo manual.
+  if (typeof atob === "function") {
+    const binary = atob(b64);
+    const out = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+    return out;
+  }
+  return base64DecodeFallback(b64);
+}
+
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+function base64DecodeFallback(input: string): Uint8Array {
+  const clean = input.replace(/[^A-Za-z0-9+/]/g, "");
+  const len = (clean.length * 3) >> 2;
+  const out = new Uint8Array(len);
+  let p = 0;
+  for (let i = 0; i < clean.length; i += 4) {
+    const c0 = B64.indexOf(clean[i] ?? "A");
+    const c1 = B64.indexOf(clean[i + 1] ?? "A");
+    const c2 = B64.indexOf(clean[i + 2] ?? "A");
+    const c3 = B64.indexOf(clean[i + 3] ?? "A");
+    if (p < len) out[p++] = (c0 << 2) | (c1 >> 4);
+    if (p < len) out[p++] = ((c1 & 0xf) << 4) | (c2 >> 2);
+    if (p < len) out[p++] = ((c2 & 0x3) << 6) | c3;
+  }
   return out;
 }
 

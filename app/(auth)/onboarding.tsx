@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Switch, Text, View, Alert } from "react-native";
-import { updateDoc, serverTimestamp } from "firebase/firestore";
+import { setDoc, serverTimestamp } from "firebase/firestore";
 
 import { Screen } from "@/components/ui/Screen";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
@@ -23,13 +23,19 @@ export default function Onboarding() {
     if (!user || !zone) return;
     setSaving(true);
     try {
-      await updateDoc(userDoc(user.uid), {
-        zone,
-        consentLocation,
-        consentBiometric,
-        onboardingDone: true,
-        updatedAt: serverTimestamp(),
-      } as never);
+      // setDoc + merge: si el doc todavía no fue creado por ensureUserDoc
+      // (race posible), igual queda consistente.
+      await setDoc(
+        userDoc(user.uid),
+        {
+          zone,
+          consentLocation,
+          consentBiometric,
+          onboardingDone: true,
+          updatedAt: serverTimestamp(),
+        } as never,
+        { merge: true },
+      );
     } catch (e) {
       Alert.alert("Error", (e as Error).message);
     } finally {
