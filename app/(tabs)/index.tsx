@@ -1,98 +1,121 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+// Tab Pánico: botón long-press 2s con haptic, escribe reports/{id} type=panic.
+// La Cloud Function on_report_create se encarga del fan-out push.
+import { useEffect, useRef, useState } from "react";
+import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { addDoc, serverTimestamp } from "firebase/firestore";
+import * as Haptics from "expo-haptics";
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { Screen } from "@/components/ui/Screen";
+import { reportsCol } from "@/lib/collections";
+import { getCurrentWithGeohash } from "@/lib/location";
+import { useAuthUser } from "@/lib/session";
+import { colors } from "@/theme/colors";
 
-export default function HomeScreen() {
+const HOLD_MS = 2000;
+
+export default function Panic() {
+  const { user } = useAuthUser();
+  const [holding, setHolding] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [lastSent, setLastSent] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tick = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+    if (tick.current) clearInterval(tick.current);
+  }, []);
+
+  function startHold() {
+    if (sending || !user) return;
+    setHolding(true);
+    setProgress(0);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    const startedAt = Date.now();
+    tick.current = setInterval(() => {
+      setProgress(Math.min(1, (Date.now() - startedAt) / HOLD_MS));
+    }, 50);
+    timer.current = setTimeout(fire, HOLD_MS);
+  }
+
+  function cancelHold() {
+    if (timer.current) clearTimeout(timer.current);
+    if (tick.current) clearInterval(tick.current);
+    setHolding(false);
+    setProgress(0);
+  }
+
+  async function fire() {
+    cancelHold();
+    setSending(true);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    try {
+      if (!user) throw new Error("No autenticado");
+      const loc = await getCurrentWithGeohash();
+      await addDoc(reportsCol(), {
+        authorUid: user.uid,
+        type: "panic",
+        location: loc.geopoint,
+        geohash: loc.geohash,
+        status: "received",
+        attendedBy: null,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      } as never);
+      setLastSent(new Date().toLocaleTimeString());
+    } catch (e) {
+      Alert.alert("No se pudo enviar la alerta", (e as Error).message);
+    } finally {
+      setSending(false);
+    }
+  }
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
+    <Screen>
+      <View style={styles.header}>
+        <Text style={styles.title}>Botón de pánico</Text>
+        <Text style={styles.subtitle}>Mantener presionado 2 segundos para enviar.</Text>
+      </View>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      <View style={styles.center}>
+        <Pressable
+          onPressIn={startHold}
+          onPressOut={cancelHold}
+          style={({ pressed }) => [
+            styles.btn,
+            { transform: [{ scale: pressed || holding ? 0.97 : 1 }] },
+          ]}
+        >
+          <View style={[styles.ring, { width: 220 - progress * 30, height: 220 - progress * 30 }]} />
+          <Text style={styles.btnText}>{sending ? "Enviando…" : "PÁNICO"}</Text>
+        </Pressable>
+        {lastSent && <Text style={styles.lastSent}>Última alerta enviada: {lastSent}</Text>}
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  header: { gap: 4 },
+  title: { color: colors.text, fontSize: 22, fontWeight: "800" },
+  subtitle: { color: colors.textMuted, fontSize: 13 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16 },
+  btn: {
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: colors.brand,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  stepContainer: {
-    gap: 8,
-    marginBottom: 8,
+  ring: {
+    position: "absolute",
+    borderRadius: 999,
+    borderWidth: 4,
+    borderColor: colors.brandSoft,
+    opacity: 0.4,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-  },
+  btnText: { color: colors.text, fontSize: 28, fontWeight: "900", letterSpacing: 1.2 },
+  lastSent: { color: colors.textMuted, fontSize: 12 },
 });

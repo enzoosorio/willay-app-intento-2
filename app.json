@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "willay-app",
+    "name": "Willay",
     "slug": "willay-app",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -9,9 +9,16 @@
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "pe.upc.willay",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Willay usa tu ubicación para reportes y alertas cercanas.",
+        "NSCameraUsageDescription": "Willay usa la cámara para fichas de personas desaparecidas y avistamientos.",
+        "NSPhotoLibraryUsageDescription": "Willay accede a tus fotos para subir fichas y avistamientos."
+      }
     },
     "android": {
+      "package": "pe.upc.willay",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -19,7 +26,13 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "permissions": [
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE"
+      ]
     },
     "web": {
       "output": "static",
@@ -27,6 +40,27 @@
     },
     "plugins": [
       "expo-router",
+      "expo-secure-store",
+      "expo-camera",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Willay usa tu ubicación para reportes y alertas cercanas."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Willay accede a tus fotos para subir fichas y avistamientos.",
+          "cameraPermission": "Willay usa la cámara para fichas y avistamientos."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#C8102E"
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -34,9 +68,7 @@
           "imageWidth": 200,
           "resizeMode": "contain",
           "backgroundColor": "#ffffff",
-          "dark": {
-            "backgroundColor": "#000000"
-          }
+          "dark": { "backgroundColor": "#000000" }
         }
       ]
     ],

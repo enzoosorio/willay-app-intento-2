@@ -1,34 +1,62 @@
-import { Tabs } from 'expo-router';
-import React from 'react';
+import { Tabs } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 
-import { HapticTab } from '@/components/haptic-tab';
-import { IconSymbol } from '@/components/ui/icon-symbol';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useAuthUser, useUserDoc } from "@/lib/session";
+import { colors } from "@/theme/colors";
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+type IconName = keyof typeof Ionicons.glyphMap;
+
+function tabIcon(name: IconName) {
+  // eslint-disable-next-line react/display-name
+  return ({ color, size }: { color: string; size: number }) => (
+    <Ionicons name={name} size={size} color={color} />
+  );
+}
+
+export default function TabsLayout() {
+  const { user } = useAuthUser();
+  const { data: profile } = useUserDoc(user?.uid);
+  const isOperator = profile?.role === "operator";
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
-        headerShown: false,
-        tabBarButton: HapticTab,
-      }}>
+        headerStyle: { backgroundColor: colors.surface },
+        headerTintColor: colors.text,
+        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        tabBarActiveTintColor: colors.brand,
+        tabBarInactiveTintColor: colors.textMuted,
+      }}
+    >
       <Tabs.Screen
         name="index"
+        options={{ title: "Pánico", tabBarIcon: tabIcon("alert-circle") }}
+      />
+      <Tabs.Screen
+        name="report"
+        options={{ title: "Reportar", tabBarIcon: tabIcon("create") }}
+      />
+      <Tabs.Screen
+        name="missing"
+        options={{ title: "Fichas", tabBarIcon: tabIcon("person-circle") }}
+      />
+      <Tabs.Screen
+        name="my-reports"
+        options={{ title: "Mis reportes", tabBarIcon: tabIcon("list") }}
+      />
+      <Tabs.Screen
+        name="operator"
         options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
+          title: "Operador",
+          tabBarIcon: tabIcon("shield-checkmark"),
+          // Tab oculto si no sos operator. La ruta sigue existiendo (deep link
+          // funcionaría) pero no aparece en la barra.
+          href: isOperator ? "/(tabs)/operator" : null,
         }}
       />
       <Tabs.Screen
-        name="explore"
-        options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
-        }}
+        name="profile"
+        options={{ title: "Perfil", tabBarIcon: tabIcon("person") }}
       />
     </Tabs>
   );
